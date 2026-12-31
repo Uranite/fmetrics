@@ -19,11 +19,12 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const strip = b.option(bool, "strip", "strip symbols from the binary, defaults to false") orelse false;
     const flto = b.option(bool, "flto", "enable Link Time Optimization, defaults to false") orelse false;
-    if (flto and target.result.ofmt != .elf) {
-        const unsupported = b.addFail("Zig 0.17 LTO requires an ELF target; omit -Dflto=true on macOS");
+    if (flto and target.result.ofmt == .macho) {
+        const unsupported = b.addFail("Zig 0.17 LTO is unsupported on macOS; omit -Dflto=true");
         b.default_step.dependOn(&unsupported.step);
         return;
     }
+    const dep_flto = flto and target.result.ofmt == .elf;
     const options = b.addOptions();
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
 
@@ -54,7 +55,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .strip = strip,
-        .flto = flto,
+        .flto = dep_flto,
     });
 
     // fmetrics
@@ -75,6 +76,7 @@ pub fn build(b: *std.Build) void {
     });
     translate_c.addIncludePath(b.path("."));
     translate_c.addIncludePath(spng.getEmittedIncludeTree());
+    translate_c.defineCMacro("SPNG_STATIC", "1");
     const c_module = translate_c.createModule();
     fmetrics_module.addImport("c", c_module);
 
@@ -107,26 +109,47 @@ pub fn build(b: *std.Build) void {
         "-O3",
         "-ffast-math",
     };
+    const lib_fallback_flags = [_][]const u8{
+        "-std=c23",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-Os",
+        "-ffast-math",
+    };
     lib.root_module.addCSourceFiles(.{
         .files = &lib_sources,
         .flags = &lib_flags,
     });
-    const cvvdp_sources = [_][]const u8{
-        "src/cvvdp.c",
-        "src/cvvdp_c.c",
-    };
-    lib.root_module.addCSourceFiles(.{
-        .root = fcvvdp_dep.path("."),
-        .files = &cvvdp_sources,
+    const has_simd_backend = target.result.cpu.arch == .x86_64 or
+        target.result.cpu.arch == .aarch64;
+    lib.root_module.addCSourceFile(.{
+        .file = fcvvdp_dep.path("src/cvvdp.c"),
         .flags = &lib_flags,
+    });
+    lib.root_module.addCSourceFile(.{
+        .file = fcvvdp_dep.path("src/cvvdp_c.c"),
+        .flags = if (has_simd_backend) &lib_fallback_flags else &lib_flags,
     });
     if (target.result.cpu.arch == .x86_64) {
         var avx_query = target.query;
+        avx_query.cpu_features_sub.removeFeature(
+            @backingInt(std.Target.x86.Feature.avx2),
+        );
+        avx_query.cpu_features_sub.removeFeature(
+            @backingInt(std.Target.x86.Feature.fma),
+        );
+        avx_query.cpu_features_sub.removeFeature(
+            @backingInt(std.Target.x86.Feature.f16c),
+        );
         avx_query.cpu_features_add.addFeature(
             @backingInt(std.Target.x86.Feature.avx2),
         );
         avx_query.cpu_features_add.addFeature(
             @backingInt(std.Target.x86.Feature.fma),
+        );
+        avx_query.cpu_features_add.addFeature(
+            @backingInt(std.Target.x86.Feature.f16c),
         );
         const avx = b.addObject(.{
             .name = "cvvdp_avx2",
@@ -172,6 +195,7 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
     bin.root_module.addOptions("build_opts", options);
+    bin.root_module.addCMacro("SPNG_STATIC", "1");
     bin.root_module.addImport("c", c_module);
     bin.root_module.addImport("fmetrics", fmetrics_module);
     bin.root_module.addImport("simpleimgio", simpleimgio);

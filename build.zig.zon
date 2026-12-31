@@ -15,8 +15,8 @@
             .hash = "simpleimgio-0.0.1-oHTuOfMbAQBWcIe2wQBOoIIrItr8a-kBVowFbAaZkwXy",
         },
         .fcvvdp = .{
-            .url = "git+https://github.com/halidecx/fcvvdp.git#ab4d41df02138f5573c08e05e8e33c8ef397e613",
-            .hash = "fcvvdp-0.4.1-DualWIn4BAD_tcJHKx8OI1FWnSFpfeIm6dljEQHaYIFU",
+            .url = "git+https://github.com/Uranite/fcvvdp.git#d33c2769a05615cd5f7129611bea213552a4cee7",
+            .hash = "fcvvdp-0.5.0-DualWObrBAD50O1gYSLDP5u82XtE3-sJQf8Ep_x4Xa30",
         },
     },
     .fingerprint = 0xcc4003cccc882e16,

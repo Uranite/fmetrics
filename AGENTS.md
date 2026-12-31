@@ -30,6 +30,9 @@ zig-out
     └── libfmetrics.a
 ```
 
+On Windows the artifacts are `zig-out\bin\fmetrics.exe` (with
+`fmetrics.pdb`) and `zig-out\lib\fmetrics.lib`.
+
 ## Testing
 
 Check score:
@@ -37,6 +40,8 @@ Check score:
 ```sh
 ./zig-out/bin/fmetrics <metric> zig-out/bin/ref.pam zig-out/bin/dst.pam
 ```
+
+On Windows use `.\zig-out\bin\fmetrics.exe <metric> zig-out\bin\ref.pam zig-out\bin\dst.pam`.
 
 Always run a preliminary score check before making changes.
 
